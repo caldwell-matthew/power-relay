@@ -1,0 +1,22 @@
+# Your settings and secrets (.env.example is the template)
+.env
+.env.*
+!.env.example
+# One folder per client: its .env and powerbi_files
+profiles/
+# Restored from nuget.org and built locally by build.cmd
+lib/
+*.exe
+# Reports hold a client's data, wherever they are saved
+*.rdl
+*.pbix
+*.pbit
+*.pbip
+# The working folder (reports, backups, previews): too big for the repo, and it holds real data
+powerbi_files/
+
+# macOS
+.DS_Store
+
+# npm
+node_modules/

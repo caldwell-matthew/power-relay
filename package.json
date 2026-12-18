@@ -1,0 +1,17 @@
+{
+  "name": "powerrelay",
+  "version": "0.1.0",
+  "description": "Manage Power BI and paginated reports from the command line: edit as text, review, deploy along the pipeline, manage rules.",
+  "license": "MIT",
+  "private": true,
+  "type": "module",
+  "bin": {
+    "relay": "relay.mjs"
+  },
+  "scripts": {
+    "test": "node --test"
+  },
+  "engines": {
+    "node": ">=20.12"
+  }
+}

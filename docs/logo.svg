@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="PowerRelay: two chart-bar runners passing a baton">
+  <rect width="512" height="512" rx="112" fill="#14213d"/>
+  <!-- track lanes -->
+  <g stroke="#2f4270" stroke-width="8" stroke-linecap="round">
+    <path d="M72 424H440"/><path d="M120 452H392"/>
+  </g>
+  <!-- speed lines -->
+  <g stroke="#5b76b8" stroke-width="12" stroke-linecap="round">
+    <path d="M50 236H92"/><path d="M38 286H76"/><path d="M50 336H70"/>
+  </g>
+  <!-- runner 1: a chart with three bars, leaning forward -->
+  <g transform="translate(0 400) skewX(-14)">
+    <g fill="#4cc9f0">
+      <rect x="84" y="-70" width="30" height="70" rx="10"/>
+      <rect x="122" y="-118" width="30" height="118" rx="10"/>
+      <rect x="160" y="-170" width="30" height="170" rx="10"/>
+    </g>
+  </g>
+  <circle cx="226" cy="196" r="25" fill="#4cc9f0"/>
+  <!-- runner 2: taller, already moving off -->
+  <g transform="translate(0 400) skewX(-14)">
+    <g fill="#ffffff">
+      <rect x="262" y="-130" width="30" height="130" rx="10"/>
+      <rect x="300" y="-186" width="30" height="186" rx="10"/>
+      <rect x="338" y="-242" width="30" height="242" rx="10"/>
+    </g>
+  </g>
+  <circle cx="420" cy="122" r="25" fill="#ffffff"/>
+  <!-- the baton, handed over -->
+  <g transform="rotate(-18 268 262)">
+    <rect x="200" y="249" width="136" height="26" rx="13" fill="#ffb703" stroke="#14213d" stroke-width="8"/>
+  </g>
+</svg>

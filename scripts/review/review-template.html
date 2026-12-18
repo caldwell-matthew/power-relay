@@ -1,0 +1,326 @@
+<title>Report Change Review</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Sans+Condensed:wght@500;600&family=JetBrains+Mono:wght@400;500&display=swap">
+<style>
+/* Layout: a review workbench. A sticky rail lists the reports like changed files; the main column
+   holds one review per report: summary, rendered output before/after, then the line diff. */
+:root {
+	--bg: #f4f6f8;
+	--panel: #ffffff;
+	--ink: #17212b;
+	--muted: #5b6875;
+	--line: #d9dfe5;
+	--accent: #0f6b74;
+	--accent-soft: #e0f0f1;
+	--add-bg: #e3f5e8;
+	--add-ink: #1d6b35;
+	--add-num: #c9ebd3;
+	--del-bg: #fbe8e8;
+	--del-ink: #a12d2d;
+	--del-num: #f4cfcf;
+	--chg-ink: #8a5a00;
+	--chg-bg: #fbf0d9;
+	--hunk-bg: #eaf1f8;
+	--hunk-ink: #3d5d7c;
+	--display: "IBM Plex Sans Condensed", "Arial Narrow", system-ui, sans-serif;
+	--body: "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+	--mono: "JetBrains Mono", ui-monospace, "Cascadia Code", Consolas, monospace;
+}
+@media (prefers-color-scheme: dark) {
+	:root:not([data-theme="light"]) {
+		--bg: #0f151b; --panel: #161e26; --ink: #e3e9ef; --muted: #93a1ae; --line: #2a3540;
+		--accent: #5cc2c9; --accent-soft: #15343a;
+		--add-bg: #12301d; --add-ink: #8fdca6; --add-num: #173d25;
+		--del-bg: #3a1a1c; --del-ink: #f2a3a3; --del-num: #4a2124;
+		--chg-ink: #f0c66d; --chg-bg: #3a2e12; --hunk-bg: #1a2836; --hunk-ink: #9dbbd8;
+		color-scheme: dark;
+	}
+}
+:root[data-theme="dark"] {
+	--bg: #0f151b; --panel: #161e26; --ink: #e3e9ef; --muted: #93a1ae; --line: #2a3540;
+	--accent: #5cc2c9; --accent-soft: #15343a;
+	--add-bg: #12301d; --add-ink: #8fdca6; --add-num: #173d25;
+	--del-bg: #3a1a1c; --del-ink: #f2a3a3; --del-num: #4a2124;
+	--chg-ink: #f0c66d; --chg-bg: #3a2e12; --hunk-bg: #1a2836; --hunk-ink: #9dbbd8;
+	color-scheme: dark;
+}
+* { box-sizing: border-box; }
+body { background: var(--bg); color: var(--ink); font: 15px/1.5 var(--body); }
+.wrap { padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); padding-block: 20px 48px; max-width: 1500px; margin: 0 auto; }
+h1, h2, h3 { font-family: var(--display); text-wrap: balance; margin: 0; }
+a { color: var(--accent); }
+button, input { font: inherit; color: inherit; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+header.top { display: flex; flex-direction: column; gap: 10px; padding-bottom: 18px; border-bottom: 1px solid var(--line); margin-bottom: 20px; }
+.eyebrow { font: 600 12px/1 var(--display); letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+h1 { font-size: clamp(24px, 3vw, 32px); font-weight: 600; display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.env { font: 500 14px/1 var(--mono); padding: 6px 10px; border-radius: 6px; background: var(--accent-soft); color: var(--accent); }
+.arrow { color: var(--muted); font-weight: 400; }
+.meta { color: var(--muted); font-size: 13.5px; display: flex; gap: 6px 18px; flex-wrap: wrap; }
+.note { max-width: 75ch; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 12px 14px; white-space: pre-wrap; }
+.stats { display: flex; gap: 8px; flex-wrap: wrap; }
+.stat { font-size: 13px; padding: 4px 10px; border: 1px solid var(--line); border-radius: 999px; background: var(--panel); font-variant-numeric: tabular-nums; }
+.stat b { font-weight: 600; }
+
+.layout { display: grid; grid-template-columns: 280px minmax(0, 1fr); gap: 24px; align-items: start; }
+@media (max-width: 900px) { .layout { grid-template-columns: minmax(0, 1fr); } }
+
+nav.rail { position: sticky; top: calc(env(safe-area-inset-top, 0px) + 12px); max-height: calc(100vh - 24px); display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+@media (max-width: 900px) { nav.rail { position: static; max-height: none; } }
+nav.rail input { width: 100%; padding: 8px 10px; border: 1px solid var(--line); border-radius: 6px; background: var(--panel); }
+.rail-list { list-style: none; margin: 0; padding: 0; overflow: auto; border: 1px solid var(--line); border-radius: 8px; background: var(--panel); }
+@media (max-width: 900px) { .rail-list { max-height: 260px; } }
+.rail-list a { display: grid; grid-template-columns: 16px minmax(0, 1fr) auto; gap: 8px; align-items: center; padding: 7px 10px; text-decoration: none; color: var(--ink); border-bottom: 1px solid var(--line); font-size: 13.5px; }
+.rail-list li:last-child a { border-bottom: 0; }
+.rail-list a:hover { background: var(--accent-soft); }
+.rail-list .nm { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rail-list .viewed .nm { color: var(--muted); }
+.tick { width: 14px; height: 14px; border-radius: 50%; border: 1.5px solid var(--line); }
+.viewed .tick { background: var(--accent); border-color: var(--accent); }
+.counts { font: 12px var(--mono); white-space: nowrap; }
+.plus { color: var(--add-ink); } .minus { color: var(--del-ink); }
+
+main { display: flex; flex-direction: column; gap: 22px; min-width: 0; }
+section.rv { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; min-width: 0; scroll-margin-top: 12px; }
+.rv-head { display: flex; align-items: center; gap: 10px 14px; flex-wrap: wrap; padding: 14px 16px; border-bottom: 1px solid var(--line); }
+.rv-head h2 { font-size: 20px; font-weight: 600; margin-right: auto; overflow-wrap: anywhere; }
+.pill { font: 600 11.5px/1 var(--display); letter-spacing: .06em; text-transform: uppercase; padding: 5px 8px; border-radius: 4px; }
+.pill.changed { background: var(--chg-bg); color: var(--chg-ink); }
+.pill.new { background: var(--add-bg); color: var(--add-ink); }
+.pill.same { background: var(--accent-soft); color: var(--accent); }
+.pill.err { background: var(--del-bg); color: var(--del-ink); }
+label.viewed-box { display: inline-flex; gap: 6px; align-items: center; font-size: 13px; color: var(--muted); cursor: pointer; }
+.rv-body { display: flex; flex-direction: column; gap: 18px; padding: 16px; }
+.rv-body > div { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+h3 { font-size: 13px; font-weight: 600; letter-spacing: .07em; text-transform: uppercase; color: var(--muted); }
+
+ul.changes { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+ul.changes li { display: grid; grid-template-columns: 22px minmax(0, 1fr); gap: 8px; align-items: baseline; font-size: 14px; }
+.k { font: 600 12px/18px var(--mono); text-align: center; border-radius: 4px; }
+.k.added { background: var(--add-bg); color: var(--add-ink); }
+.k.removed { background: var(--del-bg); color: var(--del-ink); }
+.k.changed { background: var(--chg-bg); color: var(--chg-ink); }
+.area { font: 500 11px var(--mono); color: var(--muted); margin-right: 6px; text-transform: uppercase; }
+.detail { display: block; font: 12.5px/1.45 var(--mono); color: var(--muted); overflow-wrap: anywhere; }
+.errors { color: var(--del-ink); font-size: 13.5px; }
+.warnings { color: var(--chg-ink); font-size: 13.5px; }
+.info { color: var(--muted); font: 12.5px/1.5 var(--mono); overflow-wrap: anywhere; }
+
+.out-tools { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+.seg { display: inline-flex; border: 1px solid var(--line); border-radius: 6px; overflow: hidden; }
+.seg button { border: 0; background: transparent; padding: 5px 10px; font-size: 13px; cursor: pointer; }
+.seg button[aria-pressed="true"] { background: var(--accent); color: var(--panel); }
+.shots { display: grid; gap: 12px; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.shots.one { grid-template-columns: minmax(0, 1fr); }
+@media (max-width: 700px) { .shots { grid-template-columns: minmax(0, 1fr); } }
+figure { margin: 0; display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+figure img { width: 100%; height: auto; border: 1px solid var(--line); border-radius: 6px; background: #fff; display: block; }
+figcaption { font-size: 12.5px; color: var(--muted); }
+figcaption b { color: var(--ink); font-weight: 600; }
+.nodata { font-size: 13.5px; color: var(--muted); padding: 12px; border: 1px dashed var(--line); border-radius: 6px; }
+
+details.file { border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
+details.file > summary { display: flex; gap: 10px; align-items: center; padding: 8px 12px; background: var(--bg); cursor: pointer; font: 13px var(--mono); list-style: none; }
+details.file > summary::-webkit-details-marker { display: none; }
+details.file > summary::before { content: "\25B8"; color: var(--muted); }
+details.file[open] > summary::before { content: "\25BE"; }
+details.file > summary .path { overflow-wrap: anywhere; margin-right: auto; }
+.difftable { overflow-x: auto; }
+table.diff { border-collapse: collapse; width: 100%; font: 12.5px/1.55 var(--mono); }
+table.diff td { padding: 0 8px; vertical-align: top; white-space: pre-wrap; overflow-wrap: anywhere; }
+table.diff td.n { width: 1%; min-width: 44px; text-align: right; color: var(--muted); user-select: none; white-space: nowrap; font-variant-numeric: tabular-nums; }
+table.diff tr.add td { background: var(--add-bg); } table.diff tr.add td.n { background: var(--add-num); }
+table.diff tr.del td { background: var(--del-bg); } table.diff tr.del td.n { background: var(--del-num); }
+table.diff tr.add td.c { color: var(--add-ink); } table.diff tr.del td.c { color: var(--del-ink); }
+table.diff tr.hunk td { background: var(--hunk-bg); color: var(--hunk-ink); }
+.empty { color: var(--muted); }
+@media (prefers-reduced-motion: no-preference) { html { scroll-behavior: smooth; } }
+</style>
+
+<div class="wrap">
+	<header class="top" id="top"></header>
+	<div class="layout">
+		<nav class="rail" aria-label="Reports">
+			<label class="eyebrow" for="filter">Reports</label>
+			<input id="filter" type="search" placeholder="Filter reports" autocomplete="off">
+			<ul class="rail-list" id="rail"></ul>
+		</nav>
+		<main id="main"></main>
+	</div>
+</div>
+
+<script type="application/json" id="review-data">__REVIEW_DATA__</script>
+<script>
+(function () {
+	const data = JSON.parse(document.getElementById('review-data').textContent);
+	const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+	const slug = s => 'r-' + s.replace(/[^A-Za-z0-9._~-]+/g, '-');
+	const store = {
+		get(k) { try { return JSON.parse(localStorage.getItem(k) || 'null'); } catch { return null; } },
+		set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} },
+	};
+	const viewedKey = 'viewed:' + data.generatedAt;
+	const viewed = new Set(store.get(viewedKey) || []);
+
+	// Unified diff -> [{ path, adds, dels, rows: [{ t, a, b, s }] }]
+	function parseDiff(text) {
+		const files = [];
+		let f = null, a = 0, b = 0;
+		for (const line of (text || '').split('\n')) {
+			if (line.startsWith('diff --git ')) { f = { path: '', adds: 0, dels: 0, rows: [] }; files.push(f); continue; }
+			if (!f) continue;
+			if (line.startsWith('--- ')) { if (line !== '--- /dev/null') f.path = line.slice(6); continue; }
+			if (line.startsWith('+++ ')) { if (line !== '+++ /dev/null') f.path = line.slice(6); continue; }
+			const h = line.match(/^@@ -(\d+)(?:,\d+)? \+(\d+)(?:,\d+)? @@(.*)/);
+			if (h) { a = +h[1]; b = +h[2]; f.rows.push({ t: 'hunk', s: line }); continue; }
+			if (/^(index |new file|deleted file|similarity|rename |old mode|new mode|\\ No newline)/.test(line)) continue;
+			if (line.startsWith('+')) { f.rows.push({ t: 'add', b: b++, s: line.slice(1) }); f.adds++; }
+			else if (line.startsWith('-')) { f.rows.push({ t: 'del', a: a++, s: line.slice(1) }); f.dels++; }
+			else if (line.startsWith(' ')) { f.rows.push({ t: 'ctx', a: a++, b: b++, s: line.slice(1) }); }
+		}
+		return files.filter(x => x.path);
+	}
+
+	const reports = data.reports.map(r => {
+		const files = parseDiff(r.diff);
+		return { ...r, files, adds: files.reduce((n, f) => n + f.adds, 0), dels: files.reduce((n, f) => n + f.dels, 0), id: slug(r.name) };
+	});
+
+	// Header
+	const paginated = data.kind === 'paginated';
+	const AREAS = { model: 'Model', report: 'Visual', datasource: 'Data source', dataset: 'Dataset', parameter: 'Parameter', image: 'Image', layout: 'Layout', settings: 'Settings' };
+	const STAT_AREAS = paginated ? [['dataset', 'dataset changes'], ['parameter', 'parameter changes'], ['layout', 'layout changes']] : [['model', 'model changes'], ['report', 'visual changes']];
+	const countArea = a => reports.reduce((n, r) => n + r.changes.filter(c => c.area === a).length, 0);
+	const errN = reports.filter(r => r.errors.length).length;
+	const warnN = reports.filter(r => (r.warnings || []).length).length;
+	const headIs = data.from === 'local' ? 'the local files' : `what <b>${esc(data.from)}</b> would deploy`;
+	const renderNote = paginated
+		? (data.renders ? `<span>Before is the ${esc(data.renders.base)}, after the ${esc(data.renders.head)}${data.params?.length ? `, with ${data.params.map(p => `${esc(p.name)}=${esc(p.value)}`).join(', ')}` : ", with each report's default parameter values"}.</span>` : '')
+		: (data.orgs ? `<span>Before is shown as org <b>${esc(data.orgs.base)}</b> in ${esc(data.to)}, after as <b>${esc(data.orgs.head)}</b> in ${esc(data.from)}. Each environment has its own orgs and data, so compare layout and slicer ranges, not the numbers.</span>` : '');
+	const when = new Date(data.generatedAt);
+	document.getElementById('top').innerHTML = `
+		<span class="eyebrow">${paginated ? 'Paginated report change review' : 'Power BI change review'}</span>
+		<h1><span class="env">${esc(data.from)}</span><span class="arrow">to</span><span class="env">${esc(data.to)}</span>${data.title && data.title !== `${data.from} to ${data.to}` ? `<span>${esc(data.title)}</span>` : ''}</h1>
+		<div class="meta">
+			<span>Generated ${esc(when.toLocaleString())}</span>
+			<span>Base: what is in <b>${esc(data.to)}</b> now. Head: ${headIs}.</span>
+			${renderNote}
+		</div>
+		<div class="stats">
+			<span class="stat"><b>${reports.length}</b> reports</span>
+			${STAT_AREAS.map(([a, label]) => `<span class="stat"><b>${countArea(a)}</b> ${label}</span>`).join('')}
+			<span class="stat"><span class="plus">+${reports.reduce((n, r) => n + r.adds, 0)}</span> <span class="minus">&minus;${reports.reduce((n, r) => n + r.dels, 0)}</span> lines</span>
+			${errN ? `<span class="stat"><b class="minus">${errN}</b> with errors</span>` : ''}
+			${warnN ? `<span class="stat"><b>${warnN}</b> with warnings</span>` : ''}
+		</div>
+		${data.note ? `<div class="note">${esc(data.note)}</div>` : ''}`;
+
+	// Rail
+	const rail = document.getElementById('rail');
+	function drawRail() {
+		const q = document.getElementById('filter').value.trim().toLowerCase();
+		rail.innerHTML = reports.filter(r => !q || r.name.toLowerCase().includes(q)).map(r => `
+			<li class="${viewed.has(r.name) ? 'viewed' : ''}"><a href="#${r.id}">
+				<span class="tick" aria-hidden="true"></span>
+				<span class="nm" title="${esc(r.name)}">${esc(r.name)}</span>
+				<span class="counts"><span class="plus">+${r.adds}</span> <span class="minus">&minus;${r.dels}</span></span>
+			</a></li>`).join('') || '<li class="empty" style="padding:10px">No reports match.</li>';
+	}
+	document.getElementById('filter').addEventListener('input', drawRail);
+
+	// Reviews
+	const kindSign = { added: '+', removed: '−', changed: '~' };
+	function changeList(r) {
+		if (!r.changes.length) return '<p class="empty">No differences.</p>';
+		return '<ul class="changes">' + r.changes.map(c => `
+			<li><span class="k ${c.kind}" title="${c.kind}">${kindSign[c.kind]}</span>
+			<span><span class="area">${esc(AREAS[c.area] || c.area)}</span>${esc(c.item)}${c.detail ? `<span class="detail">${esc(c.detail)}</span>` : ''}</span></li>`).join('') + '</ul>';
+	}
+
+	function output(r) {
+		const base = r.images.base || [], head = r.images.head || [];
+		if (!base.length && !head.length) return `<p class="nodata">${data.orgs || data.renders ? 'No render.' : 'Renders were skipped for this review.'}</p>`;
+		const pages = Math.max(base.length, head.length);
+		return `
+			<div class="out-tools">
+				<div class="seg" role="group" aria-label="Show">
+					<button type="button" data-mode="both" aria-pressed="true">Side by side</button>
+					<button type="button" data-mode="base" aria-pressed="false">Before</button>
+					<button type="button" data-mode="head" aria-pressed="false">After</button>
+				</div>
+				${pages > 1 ? `<div class="seg" role="group" aria-label="Page">${Array.from({ length: pages }, (_, i) => `<button type="button" data-page="${i}" aria-pressed="${i === 0}">Page ${i + 1}</button>`).join('')}</div>` : ''}
+			</div>
+			<div class="shots" data-shots></div>`;
+	}
+
+	function drawShots(sec, r) {
+		const mode = sec.dataset.mode || 'both', page = +(sec.dataset.page || 0);
+		const fig = (side, label, env) => {
+			const src = (r.images[side] || [])[page];
+			const org = data.orgs?.[side];
+			return `<figure ${mode !== 'both' && mode !== side ? 'hidden' : ''}>
+				<figcaption><b>${label}</b> &middot; ${esc(data.renders ? data.renders[side] : env)}${org ? ` &middot; as ${esc(org)}` : ''}</figcaption>
+				${src ? `<img src="${esc(src)}" alt="${esc(r.name)}, ${label.toLowerCase()}, page ${page + 1}" loading="lazy">` : `<p class="nodata">${side === 'base' ? `Not in ${esc(data.to)} yet.` : 'No render.'}</p>`}
+			</figure>`;
+		};
+		const shots = sec.querySelector('[data-shots]');
+		if (!shots) return;
+		shots.className = 'shots' + (mode === 'both' ? '' : ' one');
+		shots.innerHTML = fig('base', 'Before', data.to) + fig('head', 'After', data.from);
+	}
+
+	function fileDiff(f, small) {
+		const rows = f.rows.map(x => x.t === 'hunk'
+			? `<tr class="hunk"><td class="n"></td><td class="n"></td><td class="c">${esc(x.s)}</td></tr>`
+			: `<tr class="${x.t}"><td class="n">${x.a ?? ''}</td><td class="n">${x.b ?? ''}</td><td class="c">${x.t === 'add' ? '+' : x.t === 'del' ? '-' : ' '}${esc(x.s)}</td></tr>`).join('');
+		return `<details class="file" ${small ? 'open' : ''}>
+			<summary><span class="path">${esc(f.path)}</span><span class="counts"><span class="plus">+${f.adds}</span> <span class="minus">&minus;${f.dels}</span></span></summary>
+			<div class="difftable"><table class="diff"><tbody>${rows}</tbody></table></div>
+		</details>`;
+	}
+
+	const main = document.getElementById('main');
+	main.innerHTML = reports.map(r => `
+		<section class="rv" id="${r.id}" data-name="${esc(r.name)}">
+			<div class="rv-head">
+				<h2>${esc(r.name)}</h2>
+				${r.errors.length ? '<span class="pill err">Error</span>' : ''}
+				${(r.warnings || []).length ? '<span class="pill changed">Warning</span>' : ''}
+				<span class="pill ${r.status}">${r.status === 'new' ? `New in ${esc(data.to)}` : r.status === 'same' ? 'No changes' : 'Changed'}</span>
+				<span class="counts"><span class="plus">+${r.adds}</span> <span class="minus">&minus;${r.dels}</span></span>
+				<label class="viewed-box"><input type="checkbox" data-viewed ${viewed.has(r.name) ? 'checked' : ''}> Viewed</label>
+			</div>
+			<div class="rv-body">
+				${r.errors.length ? `<div class="errors">${r.errors.map(esc).join('<br>')}</div>` : ''}
+				${(r.warnings || []).length ? `<div class="warnings">${r.warnings.map(esc).join('<br>')}</div>` : ''}
+				${(r.info || []).length ? `<div class="info">${r.info.map(esc).join('<br>')}</div>` : ''}
+				<div><h3>What changed</h3>${changeList(r)}</div>
+				<div><h3>Output</h3>${output(r)}</div>
+				<div><h3>Files changed (${r.files.length})</h3>${r.files.map(f => fileDiff(f, f.rows.length <= 80)).join('') || '<p class="empty">No file differences.</p>'}</div>
+			</div>
+		</section>`).join('') || '<p class="empty">Nothing differs between these environments.</p>';
+
+	for (const sec of main.querySelectorAll('section.rv')) {
+		const r = reports.find(x => x.name === sec.dataset.name);
+		drawShots(sec, r);
+		sec.addEventListener('click', e => {
+			const b = e.target.closest('button');
+			if (!b) return;
+			if (b.dataset.mode) { sec.dataset.mode = b.dataset.mode; }
+			else if (b.dataset.page) { sec.dataset.page = b.dataset.page; }
+			else return;
+			for (const x of b.parentElement.children) x.setAttribute('aria-pressed', String(x === b));
+			drawShots(sec, r);
+		});
+		sec.querySelector('[data-viewed]').addEventListener('change', e => {
+			e.target.checked ? viewed.add(r.name) : viewed.delete(r.name);
+			store.set(viewedKey, [...viewed]);
+			drawRail();
+		});
+	}
+	drawRail();
+})();
+</script>

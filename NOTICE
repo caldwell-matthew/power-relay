@@ -1,0 +1,22 @@
+PowerRelay is an independent project. It is not affiliated with, endorsed by or
+sponsored by Microsoft. Microsoft, Power BI and SQL Server are trademarks of the
+Microsoft group of companies.
+
+The MIT license in LICENSE covers PowerRelay's own code. It does not cover these
+Microsoft materials:
+
+Report schemas, in scripts/paginated/xsd/
+  Every .xsd file in this repository is owned by Microsoft, not by PowerRelay or
+  its author. Copyright (c) Microsoft Corporation. All rights reserved.
+  They are published in Microsoft's Open Specification [MS-RDL], Report
+  Definition Language File Format, whose notice allows distributing its schemas
+  in implementations:
+  https://learn.microsoft.com/openspecs/sql_server_protocols/ms-rdl/
+
+Report Viewer and SQL Server types, not included
+  build.cmd downloads these packages from nuget.org into lib/. By using them you
+  accept Microsoft's license terms. Don't publish lib/.
+  Microsoft.ReportingServices.ReportViewerControl.Winforms
+    https://go.microsoft.com/fwlink/?LinkId=826162
+  Microsoft.SqlServer.Types
+    https://go.microsoft.com/fwlink/?linkid=842810
